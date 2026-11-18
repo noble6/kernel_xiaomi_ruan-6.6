@@ -34,6 +34,7 @@
 #include "mi_disp_lhbm.h"
 #include "mi_backlight_ktz8866.h"
 #include "mi_backlight_sy7758.h"
+#include "ruan_bias_ocp2131.h"
 #endif
 
 #ifdef CONFIG_VIS_DISPLAY
@@ -400,6 +401,9 @@ static int dsi_panel_set_pinctrl_state(struct dsi_panel *panel, bool enable)
 static int dsi_panel_power_on(struct dsi_panel *panel)
 {
 	int rc = 0;
+
+	/* ruan: LCD bias comes up before the panel rails, as on stock */
+	ruan_bias_enable();
 #ifdef CONFIG_VIS_DISPLAY
 	if (is_mi_dev_support_nova()) {
 		vis_dsi_cmd_send(EN_DSI_CMD_POWER_ON, 0, NULL);
@@ -6777,12 +6781,18 @@ int dsi_panel_post_unprepare(struct dsi_panel *panel)
 
 	mutex_lock(&panel->panel_lock);
 
+	if (sy7758_present())
+		sy7758_panel_power(false);
+
 	rc = dsi_panel_power_off(panel);
 	if (rc) {
 		DSI_ERR("[%s] panel power_Off failed, rc=%d\n",
 		       panel->name, rc);
 		goto error;
 	}
+
+	/* ruan: LCD bias goes down after the panel rails, as on stock */
+	ruan_bias_disable();
 error:
 	mutex_unlock(&panel->panel_lock);
 	return rc;

@@ -39,6 +39,7 @@
 #include "mi_disp_lhbm.h"
 #include "mi_backlight_ktz8866.h"
 #include "mi_backlight_sy7758.h"
+#include "ruan_bias_ocp2131.h"
 #endif
 
 #ifdef CONFIG_VIS_DISPLAY
@@ -10517,6 +10518,7 @@ void __init dsi_display_register(void)
 {
 #ifdef MI_DISPLAY_MODIFY
 	mi_backlight_ktz8866_init();
+	ruan_bias_ocp2131_init();
 	mi_backlight_sy7758_init();
 	mi_disp_feature_init();
 #endif
