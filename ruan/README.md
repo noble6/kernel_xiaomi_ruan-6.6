@@ -1,36 +1,96 @@
-# Linux 6.6 for ruan (experimental)
+# Linux 6.6 for ruan
 
-Status: imported, not built, not booted. The release kernel for the Redmi
-Pad Pro 5G / POCO Pad 5G (ruan) stays 5.10 on the `axion` branch.
+Linux 6.6 for the Redmi Pad Pro 5G / POCO Pad 5G (ruan, SM7435 "parrot").
+The kernel is monolithic: every driver is built in, so it runs with the
+stock 5.10 vendor partitions of an Android 16/17 ROM.
 
 ## Base
 
-Xiaomi's `annibale-w-oss` (Linux 6.6.57, March 2026) from
-MiCode/Xiaomi_Kernel_OpenSource. It is Qualcomm's shared 6.6 msm tree, and
-unlike the 5.10 `ruan-u-oss` release it already has parrot (SM7435) support:
-`drivers/clk/qcom/*-parrot.c`, `pinctrl-parrot`, interconnect, `parrot.bzl`,
-`modules.list.msm.parrot` and `arch/arm64/configs/vendor/parrot_*.config`.
-Matching sources on the same branch name in MiCode:
+Xiaomi's `annibale-w-oss` (Linux 6.6.57) from MiCode/Xiaomi_Kernel_OpenSource,
+Qualcomm's shared 6.6 msm tree, which already supports parrot. The vendor
+drivers are built in from `techpack/`:
 
-- kernel_devicetree (parrot device trees)
-- vendor_qcom_opensource_audio-kernel
-- vendor_qcom_opensource_camera-kernel
-- vendor_qcom_opensource_wlan_qcacld-3.0
-- vendor_opensource_display-drivers
+| Directory | Source |
+|-----------|--------|
+| `techpack/display` | MiCode display-drivers annibale-w-oss |
+| `techpack/mm-drivers` | CodeLinaro mm-drivers display-kernel.lnx.12.13.r1-rel |
+| `techpack/graphics` | CodeLinaro graphics-kernel gfx-kernel.lnx.15.0.r12-rel (kgsl) |
+| `techpack/audio` | CodeLinaro audio-kernel-ar audio-kernel.lnx.6.6.r3-rel, plus the SIA81xx amplifier driver |
+| `techpack/wlan` | LineageOS sm8450-modules lineage-23.2-6.6: qcacld-3.0, host-cmn, fw-api, icnss2 |
 
-## Plan
+The device tree is `arch/arm64/boot/dts/ruan/ruan.dts`. The board specific
+nodes (panel, touch, speaker amplifiers, cameras) still come from the stock
+`dtbo.img`, which the bootloader applies on top of it.
 
-1. Build with plain make: `ruan/build66.sh` (gki_defconfig, then
-   parrot_perf.config and ruan.config).
-2. Boot to Android userspace with storage, display and USB, using
-   ruan's 5.10 device tree converted where the 6.6 drivers expect another
-   layout (the 6.1 attempt needed that for GENI and RPMh).
-3. Then port the remaining drivers one at a time: speaker amps (SIA81xx
-   from public source), touch and pen, battery and charger, Wi-Fi, camera.
-   Xiaomi's closed modules are left out until there is source for them.
+## Status
+
+Tested on crDroid 17:
+
+- Display (NT36532 C-PHY DSC panel, 120 Hz), LCD bias, backlight, sleep and wake
+- GPU (Adreno 710)
+- Touch and pen (NT36532)
+- Speakers (four SIA81x9 amplifiers on the wcd937x codec)
+- Wi-Fi (WCN6750, Wi-Fi 6 on 2.4 and 5 GHz)
+- Modem (SIM slots and network registration seen), battery, USB (adb, MTP)
+
+Not working yet:
+
+- Sensors and the compute DSP: the ROM's `libadsprpc` needs the legacy
+  `adsprpc` FastRPC driver (`/dev/adsprpc-smd`), which is not ported yet
+- Camera: no camera driver, and the 5.10 camera HAL would need 6.6 blobs
+
+Not tested yet: hotspot, Bluetooth, calls and mobile data with a SIM.
+
+## How the ROM's 5.10 modules are handled
+
+The ROM still ships the stock 5.10 modules in vendor_dlkm and loads them
+from vendor init. `module.ignore_loads=1` on the command line makes every
+module load succeed without loading anything, so init carries on as if
+they were there.
+
+Wi-Fi is built in, and qcacld waits for a start signal. The module loader
+gives it one when it skips `qca_cld3_*.ko`, so Wi-Fi starts at the same
+point as on the stock kernel.
+
+## Building
+
+With AOSP clang r563880c next to the tree (`../clang-r563880c`):
+
+```
+ruan/build66.sh
+```
+
+The result is `../out-66/arch/arm64/boot/Image` and
+`../out-66/arch/arm64/boot/dts/ruan/ruan.dtb`. Or by hand:
+
+```
+make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 ruan-mono_defconfig
+make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 Image dtbs
+```
+
+In a ROM build, point `TARGET_KERNEL_SOURCE` at this tree with
+`TARGET_KERNEL_CONFIG := ruan-mono_defconfig` and build the dtb from
+source (`TARGET_KERNEL_DTB := ruan/ruan.dtb`). The `axion` branch of
+device_xiaomi_ruan-6.6 does this.
 
 ## Testing without a ROM build
 
-The kernel, dtb and vendor ramdisk modules go into copies of the installed
-ROM's boot.img and vendor_boot.img. The ROM itself is not rebuilt. Keep the
-stock boot and vendor_boot images to flash back.
+`ruan/mkimg66.sh <dir>` takes copies of the installed ROM's `boot.img` and
+`vendor_boot.img` in `<dir>`, swaps in the 6.6 kernel and dtb, drops the
+5.10 modules from the vendor ramdisk and writes `boot66.img` and
+`vendor_boot66.img` next to them. Pass `module.ignore_loads=1` in
+`CMDLINE`:
+
+```
+O=../out-66 CMDLINE="module.ignore_loads=1" ruan/mkimg66.sh test
+fastboot flash boot test/boot66.img
+fastboot flash vendor_boot test/vendor_boot66.img
+```
+
+Keep the original images to flash back.
+
+## Debugging
+
+`ruan/minidump_kmsg.py` prints the kernel log saved in the rawdump
+partition after a crash (read the partition as root with
+`dd if=/dev/block/by-name/rawdump`).

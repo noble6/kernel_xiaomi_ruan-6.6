@@ -1,26 +1,18 @@
 #!/bin/bash
-# Build the experimental 6.6 kernel for ruan: ruan/build66.sh [make targets]
+# Build the 6.6 kernel for ruan: ruan/build66.sh [make targets]
 #
-# Needs AOSP clang in $CLANG, default ../clang-r510928 next to this tree
-# (r487747c works too). Output goes to $O, default ../out-66.
+# Needs AOSP clang in $CLANG, default ../clang-r563880c next to this tree.
+# Output goes to $O, default ../out-66. The default targets are Image and
+# dtbs; the results are arch/arm64/boot/Image and
+# arch/arm64/boot/dts/ruan/ruan.dtb in $O.
 #
-# The kernel is monolithic: every driver the parrot config builds as a
-# module is built in instead, so nothing depends on module load order.
-# MONO=0 keeps the modules.
+# The kernel is monolithic: ruan-mono_defconfig builds every driver
+# in, so nothing depends on the ROM's 5.10 vendor modules.
 set -e
 K=$(cd "$(dirname "$0")/.." && pwd)
-CLANG=${CLANG:-$K/../clang-r510928}
+CLANG=${CLANG:-$K/../clang-r563880c}
 O=${O:-$K/../out-66}
-MONO=${MONO:-1}
 export PATH=$CLANG/bin:$PATH
 M="make -C $K O=$O ARCH=arm64 LLVM=1 LLVM_IAS=1 -j$(nproc)"
-$M gki_defconfig
-"$K"/scripts/kconfig/merge_config.sh -m -O "$O" "$O"/.config \
-	"$K"/arch/arm64/configs/vendor/parrot_perf.config \
-	"$K"/arch/arm64/configs/vendor/ruan.config
-$M olddefconfig
-if [ "$MONO" = 1 ]; then
-	sed -i 's/=m$/=y/' "$O"/.config
-	$M olddefconfig
-fi
+$M ruan-mono_defconfig
 $M ${*:-Image dtbs}
