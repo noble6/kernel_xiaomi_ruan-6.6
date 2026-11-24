@@ -562,6 +562,7 @@ struct msm_display_dsc_info {
 	u32 dsc_4hsmerge_alignment;
 	bool half_panel_pu;
 	bool rc_override_v1;
+	bool link_24bit;
 #ifdef MI_DISPLAY_MODIFY
 	bool is_nvt_panel;
 #endif

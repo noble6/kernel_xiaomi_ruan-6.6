@@ -2245,6 +2245,16 @@ static int dsi_ctrl_dev_probe(struct platform_device *pdev)
 		goto fail_clks;
 	}
 
+	/*
+	 * ruan's 30bpp DSC panel takes the compressed stream as RGB888: the
+	 * bootloader and the stock kernel size the interface for 24 bits per
+	 * pixel (and send RGB888) with widebus on. Sizing it for 30 bits
+	 * shortens the line and the panel underruns once the kernel
+	 * reprograms the timing on wake.
+	 */
+	dsi_ctrl->hw.dsc_24bit_link = of_property_read_bool(pdev->dev.of_node,
+			"qcom,dsi-ctrl-dsc-24bit-link");
+
 	item->ctrl = dsi_ctrl;
 	sde_dbg_dsi_ctrl_register(dsi_ctrl->hw.base, dsi_ctrl->name);
 

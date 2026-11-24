@@ -889,6 +889,7 @@ struct dsi_display_mode_priv_info {
 	struct msm_ratio pclk_scale;
 	struct msm_roi_caps roi_caps;
 	bool widebus_support;
+	bool dsc_24bit_link;
 	u32 allowed_mode_switch;
 	bool disable_rsc_solver;
 #ifdef MI_DISPLAY_MODIFY

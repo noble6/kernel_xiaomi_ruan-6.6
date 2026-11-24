@@ -998,6 +998,8 @@ struct dsi_ctrl_hw {
 	bool phy_pll_bypass;
 	bool null_insertion_enabled;
 	bool widebus_support;
+	/* compressed stream sized as 24bpp whatever the panel depth */
+	bool dsc_24bit_link;
 	bool reset_trig_ctrl;
 };
 

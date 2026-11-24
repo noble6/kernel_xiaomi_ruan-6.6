@@ -659,6 +659,7 @@ int sde_dsc_populate_dsc_private_params(struct msm_display_dsc_info *dsc_info,
 	 */
 	if (widebus_en)
 		dsc_info->pclk_per_line = DIV_ROUND_UP(total_bytes_per_intf * 8,
+				dsc_info->link_24bit ? 24 :
 				msm_get_src_bpc(dsc_info->chroma_format, bpc));
 	else
 		dsc_info->pclk_per_line = DIV_ROUND_UP(total_bytes_per_intf * 8, 24);

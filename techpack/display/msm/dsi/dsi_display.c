@@ -7900,6 +7900,7 @@ int dsi_display_get_modes_helper(struct dsi_display *display,
 
 		/* Setup widebus support */
 		display_mode.priv_info->widebus_support = ctrl->ctrl->hw.widebus_support;
+		display_mode.priv_info->dsc_24bit_link = ctrl->ctrl->hw.dsc_24bit_link;
 
 		if (display->cmdline_timing == display_mode.mode_idx) {
 			topology_override = display->cmdline_topology;
@@ -7932,11 +7933,23 @@ int dsi_display_get_modes_helper(struct dsi_display *display,
 		 */
 		if (host->dst_format == DSI_PIXEL_FORMAT_RGB101010 &&
 				display_mode.timing.dsc_enabled &&
-				!display_mode.priv_info->widebus_support) {
+				(!display_mode.priv_info->widebus_support ||
+				 display_mode.priv_info->dsc_24bit_link)) {
 			host->dst_format = DSI_PIXEL_FORMAT_RGB888;
 			DSI_DEBUG("updated dst_format from %d to %d\n",
 					DSI_PIXEL_FORMAT_RGB101010, host->dst_format);
 		}
+
+		/*
+		 * The mode has to carry the same format, or the first modeset
+		 * sees a "BPP switch" back to RGB101010 and the PLL is set up
+		 * for 30bpp while the DSI sends 24-bit compressed data.
+		 */
+		if (display_mode.pixel_format_caps == DSI_PIXEL_FORMAT_RGB101010 &&
+				display_mode.timing.dsc_enabled &&
+				(!display_mode.priv_info->widebus_support ||
+				 display_mode.priv_info->dsc_24bit_link))
+			display_mode.pixel_format_caps = DSI_PIXEL_FORMAT_RGB888;
 
 		num_dfps_rates = ((!dfps_caps.dfps_support ||
 			!support_video_mode) ? 1 : dfps_caps.dfps_list_len);

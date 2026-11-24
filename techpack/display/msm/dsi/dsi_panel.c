@@ -3887,6 +3887,7 @@ static int dsi_panel_parse_dsc_params(struct dsi_display_mode *mode,
 	priv_info->dsc.rc_override_v1 = utils->read_bool(utils->data,
 		"qcom,mdss-dsc-rc-override_v1");
 
+	priv_info->dsc.link_24bit = priv_info->dsc_24bit_link;
 	rc = sde_dsc_populate_dsc_private_params(&priv_info->dsc, intf_width,
 			priv_info->widebus_support);
 	if (rc) {
@@ -3897,8 +3898,8 @@ static int dsi_panel_parse_dsc_params(struct dsi_display_mode *mode,
 
 	priv_info->pclk_scale.numer =
 			priv_info->dsc.config.bits_per_pixel >> 4;
-	priv_info->pclk_scale.denom = msm_get_src_bpc(
-			priv_info->dsc.chroma_format,
+	priv_info->pclk_scale.denom = priv_info->dsc.link_24bit ? 24 :
+			msm_get_src_bpc(priv_info->dsc.chroma_format,
 			priv_info->dsc.config.bits_per_component);
 
 	mode->timing.dsc_enabled = true;

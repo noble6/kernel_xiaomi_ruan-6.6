@@ -241,6 +241,8 @@
 		compatible = "qcom,dsi-ctrl-hw-v2.6";
 		label = "dsi-ctrl-0";
 		cell-index = <0>;
+		/* the panel takes the DSC stream as RGB888, like on stock */
+		qcom,dsi-ctrl-dsc-24bit-link;
 		frame-threshold-time-us = <800>;
 		reg = <0xae94000 0x400>,
 			<0xaf0f000 0x4>,
