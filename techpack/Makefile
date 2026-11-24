@@ -8,6 +8,8 @@
 #  audio/       CodeLinaro audio-kernel-ar audio-kernel.lnx.6.6.r3-rel
 #               (parrot uses the waipio machine driver; config/parrotauto.conf
 #               builds it in)
+#  wlan/        LineageOS sm8450-modules lineage-23.2-6.6 qcacld-3.0,
+#               host-cmn, fw-api and the icnss2 platform (WCN6750)
 export DISPLAY_ROOT := $(srctree)/techpack/display
 export MSM_EXT_DISPLAY_ROOT := $(srctree)/techpack/mm-drivers/
 export SYNC_FENCE_ROOT := $(srctree)/techpack/mm-drivers/
@@ -26,3 +28,7 @@ obj-y += display/
 obj-y += graphics/
 subdir-ccflags-y += -I$(srctree)/techpack/mm-drivers/msm_ext_display/include
 obj-y += audio/
+
+export RUAN_WLAN_ROOT := $(srctree)/techpack/wlan
+export WLAN_PLATFORM_ROOT := $(srctree)/techpack/wlan/platform
+obj-y += wlan/

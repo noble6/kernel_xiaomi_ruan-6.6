@@ -3093,6 +3093,26 @@ static int load_module(struct load_info *info, const char __user *uargs,
 static bool ignore_loads;
 module_param(ignore_loads, bool, 0644);
 
+/* Built-in Wi-Fi (techpack/wlan) starts when its module would have loaded */
+void __weak ruan_wlan_boot(void)
+{
+}
+
+static void ruan_ignored_load(int fd)
+{
+	struct fd f = fdget(fd);
+	const char *name;
+
+	if (!f.file)
+		return;
+	name = f.file->f_path.dentry->d_name.name;
+	if (strstr(name, "qca_cld3")) {
+		pr_info("ruan: %s load skipped, starting built-in wlan\n", name);
+		ruan_wlan_boot();
+	}
+	fdput(f);
+}
+
 SYSCALL_DEFINE3(init_module, void __user *, umod,
 		unsigned long, len, const char __user *, uargs)
 {
@@ -3257,8 +3277,10 @@ SYSCALL_DEFINE3(finit_module, int, fd, const char __user *, uargs, int, flags)
 	err = may_init_module();
 	if (err)
 		return err;
-	if (ignore_loads)
+	if (ignore_loads) {
+		ruan_ignored_load(fd);
 		return 0;
+	}
 
 	pr_debug("finit_module: fd=%d, uargs=%p, flags=%i\n", fd, uargs, flags);
 

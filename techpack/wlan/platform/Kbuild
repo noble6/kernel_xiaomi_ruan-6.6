@@ -37,7 +37,7 @@ endif
 
 # CONFIG_WCNSS_MEM_PRE_ALLOC should never be "y" here since it
 # can be only compiled as a module from out-of-kernel-tree source.
-ifeq ($(CONFIG_WCNSS_MEM_PRE_ALLOC),m)
+ifneq ($(filter y m,$(CONFIG_WCNSS_MEM_PRE_ALLOC)),)
 KBUILD_CPPFLAGS += -DCONFIG_WCNSS_MEM_PRE_ALLOC
 endif
 
@@ -47,7 +47,7 @@ endif
 
 # CONFIG_CNSS_PLAT_IPC_QMI_SVC should never be "y" here since it
 # can be only compiled as a module from out-of-kernel-tree source.
-ifeq ($(CONFIG_CNSS_PLAT_IPC_QMI_SVC),m)
+ifneq ($(filter y m,$(CONFIG_CNSS_PLAT_IPC_QMI_SVC)),)
 KBUILD_CPPFLAGS += -DCONFIG_CNSS_PLAT_IPC_QMI_SVC
 endif
 
@@ -125,7 +125,7 @@ ifeq ($(CONFIG_CNSS_SHUTDOWN_CALLBACK),y)
 KBUILD_CPPFLAGS += -DCONFIG_CNSS_SHUTDOWN_CALLBACK
 endif
 
-obj-$(CONFIG_CNSS2) += cnss2/
+# ruan: WCN6750 is on icnss2, the PCIe cnss2 driver is not built
 obj-$(CONFIG_ICNSS2) += icnss2/
 obj-$(CONFIG_CNSS_GENL) += cnss_genl/
 obj-$(CONFIG_WCNSS_MEM_PRE_ALLOC) += cnss_prealloc/

@@ -269,6 +269,7 @@ static DECLARE_COMPLETION(wlan_start_comp);
 static qdf_atomic_t wlan_hdd_state_fops_ref;
 #ifndef MODULE
 static struct gwlan_loader *wlan_loader;
+static DEFINE_MUTEX(ruan_wlan_boot_lock);
 static ssize_t wlan_boot_cb(struct kobject *kobj,
 			    struct kobj_attribute *attr,
 			    const char *buf, size_t count);
@@ -19097,17 +19098,48 @@ static ssize_t wlan_boot_cb(struct kobject *kobj,
 			    size_t count)
 {
 
+	ssize_t ret = count;
+
+	mutex_lock(&ruan_wlan_boot_lock);
 	if (wlan_loader->loaded_state) {
 		hdd_err("wlan driver already initialized");
-		return -EALREADY;
+		ret = -EALREADY;
+	} else if (hdd_driver_load()) {
+		ret = -EIO;
+	} else {
+		wlan_loader->loaded_state = MODULE_INITIALIZED;
 	}
+	mutex_unlock(&ruan_wlan_boot_lock);
 
-	if (hdd_driver_load())
-		return -EIO;
+	return ret;
+}
 
-	wlan_loader->loaded_state = MODULE_INITIALIZED;
+/*
+ * ruan: the ROM's vendor init loads qca_cld3_qca6750.ko, which the
+ * monolithic kernel skips (module.ignore_loads). That load is where the
+ * stock kernel starts Wi-Fi, so the module loader calls this to start
+ * the built-in driver at the same point.
+ */
+void ruan_wlan_boot(void);
 
-	return count;
+static void ruan_wlan_boot_work(struct work_struct *work)
+{
+	mutex_lock(&ruan_wlan_boot_lock);
+	if (wlan_loader && !wlan_loader->loaded_state) {
+		hdd_info("ruan: starting the built-in wlan driver");
+		if (hdd_driver_load())
+			hdd_err("ruan: wlan driver load failed");
+		else
+			wlan_loader->loaded_state = MODULE_INITIALIZED;
+	}
+	mutex_unlock(&ruan_wlan_boot_lock);
+}
+
+static DECLARE_WORK(ruan_wlan_boot_w, ruan_wlan_boot_work);
+
+void ruan_wlan_boot(void)
+{
+	queue_work(system_unbound_wq, &ruan_wlan_boot_w);
 }
 
 /**

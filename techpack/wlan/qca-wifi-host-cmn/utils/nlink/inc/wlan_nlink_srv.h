@@ -54,6 +54,9 @@ typedef int (*nl_srv_msg_callback)(struct sk_buff *skb);
 void cld80211_oem_send_reply(struct sk_buff *msg, void *hdr,
 				    struct nlattr *nest, int flags);
 
+/* Built into the kernel this would clash with cfg80211's nl80211hdr_put() */
+#define nl80211hdr_put wlan_nl80211hdr_put
+
 /**
  * nl80211hdr_put() - API to allocate skb for cld80211 msg
  * @hdr: nl80211hdr pointer
