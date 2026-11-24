@@ -126,7 +126,7 @@ int mi_sde_connector_register_esd_irq(struct sde_connector *c_conn)
 		if (display->panel->mi_cfg.esd_err_irq_gpio > 0) {
 			rc = request_threaded_irq(display->panel->mi_cfg.esd_err_irq,
 				NULL, mi_esd_err_irq_handle,
-				display->panel->mi_cfg.esd_err_irq_flags,
+				display->panel->mi_cfg.esd_err_irq_flags | IRQF_ONESHOT,
 				"esd_err_irq", c_conn);
 			if (rc) {
 				DISP_ERROR("%s display register esd irq failed\n",
@@ -150,7 +150,7 @@ int mi_sde_connector_register_esd_irq(struct sde_connector *c_conn)
 			if (display->panel->mi_cfg.esd_err_irq_gpio_second > 0) {
 				rc = request_threaded_irq(display->panel->mi_cfg.esd_err_irq_second,
 					NULL, mi_esd_err_irq_handle,
-					display->panel->mi_cfg.esd_err_irq_flags_second,
+					display->panel->mi_cfg.esd_err_irq_flags_second | IRQF_ONESHOT,
 					"esd_err_irq_second", c_conn);
 				if (rc) {
 					DISP_ERROR("%s display register esd irq second failed\n",
