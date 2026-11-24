@@ -20,6 +20,7 @@
 #include "parrot-gpu-pwrlevels.dtsi"
 #include "waipio-audio.dtsi"
 #include "ruan-stubs.dtsi"
+#include "ruan-wlan.dtsi"
 
 / {
 	model = "Qualcomm Technologies, Inc. Parrot SoC";
