@@ -21,6 +21,7 @@
 #include "waipio-audio.dtsi"
 #include "ruan-stubs.dtsi"
 #include "ruan-wlan.dtsi"
+#include "parrot-vidc.dtsi"
 
 / {
 	model = "Qualcomm Technologies, Inc. Parrot SoC";
