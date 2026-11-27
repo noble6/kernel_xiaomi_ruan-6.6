@@ -860,7 +860,7 @@ static irqreturn_t adc_tm5_handler(int irq, void *data)
 		int temp;
 
 		if (!chip->sensor[i].non_thermal &&
-				IS_ERR(chip->sensor[i].tzd)) {
+				IS_ERR_OR_NULL(chip->sensor[i].tzd)) {
 			pr_err("thermal device not found\n");
 			i++;
 			continue;

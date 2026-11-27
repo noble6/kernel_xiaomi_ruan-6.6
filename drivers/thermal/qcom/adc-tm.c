@@ -116,6 +116,8 @@ static int adc_tm_register_tzd(struct adc_tm_chip *adc_tm, int dt_chan_num,
 			if (IS_ERR(tzd)) {
 				pr_err("Error registering TZ zone:%ld for dt_ch:%d\n",
 					PTR_ERR(tzd), adc_tm->sensor[i].adc_ch);
+				/* the interrupt handlers skip sensors without a zone */
+				adc_tm->sensor[i].tzd = NULL;
 				continue;
 			}
 			adc_tm->sensor[i].tzd = tzd;
