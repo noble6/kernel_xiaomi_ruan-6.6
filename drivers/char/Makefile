@@ -45,3 +45,9 @@ obj-$(CONFIG_XILLYBUS_CLASS)	+= xillybus/
 obj-$(CONFIG_POWERNV_OP_PANEL)	+= powernv-op-panel.o
 obj-$(CONFIG_ADI)		+= adi.o
 obj-$(CONFIG_MSM_RDBG)		+= rdbg.o
+
+# 64-bit only: compat_alloc_user_space() is gone, and the vendor has no
+# 32-bit libadsprpc
+frpc-adsprpc-objs		+= adsprpc.o
+CFLAGS_adsprpc.o		+= -Wno-format
+obj-$(CONFIG_MSM_ADSPRPC)	+= frpc-adsprpc.o

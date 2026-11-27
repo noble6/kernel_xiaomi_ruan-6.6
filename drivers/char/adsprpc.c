@@ -26,8 +26,46 @@
 #include <linux/list.h>
 #include <linux/arch_topology.h>
 #include <linux/hash.h>
-#include <linux/msm_ion.h>
 #include <soc/qcom/secure_buffer.h>
+#include <linux/firmware/qcom/qcom_scm.h>
+
+/*
+ * 6.6 port: these 5.10 msm DMA attributes are gone. Allocations are
+ * zeroed and SMMU mappings are executable by default now, so they can be
+ * no-ops.
+ */
+#ifndef DMA_ATTR_SKIP_ZEROING
+#define DMA_ATTR_SKIP_ZEROING	0
+#endif
+#ifndef DMA_ATTR_SYS_CACHE_ONLY
+#define DMA_ATTR_SYS_CACHE_ONLY	0
+#endif
+#ifndef DMA_ATTR_EXEC_MAPPING
+#define DMA_ATTR_EXEC_MAPPING	0
+#endif
+
+/* 6.6 port: hyp_assign_phys() was replaced by qcom_scm_assign_mem() */
+static int hyp_assign_phys(u64 addr, u64 size, u32 *source_vm_list,
+			   int source_nelems, int *dest_vmids,
+			   int *dest_perms, int dest_nelems)
+{
+	struct qcom_scm_vmperm *perms;
+	u64 src = 0;
+	int i, ret;
+
+	for (i = 0; i < source_nelems; i++)
+		src |= BIT_ULL(source_vm_list[i]);
+	perms = kcalloc(dest_nelems, sizeof(*perms), GFP_KERNEL);
+	if (!perms)
+		return -ENOMEM;
+	for (i = 0; i < dest_nelems; i++) {
+		perms[i].vmid = dest_vmids[i];
+		perms[i].perm = dest_perms[i];
+	}
+	ret = qcom_scm_assign_mem(addr, size, &src, perms, dest_nelems);
+	kfree(perms);
+	return ret;
+}
 #include <linux/rpmsg.h>
 #include <linux/ipc_logging.h>
 #include <linux/remoteproc/qcom_rproc.h>
@@ -46,7 +84,6 @@
 #include "adsprpc_compat.h"
 #include "adsprpc_shared.h"
 #include <linux/fastrpc.h>
-#include <soc/qcom/ramdump.h>
 #include <soc/qcom/qcom_ramdump.h>
 #include <soc/qcom/minidump.h>
 #include <linux/delay.h>
@@ -58,7 +95,6 @@
 #include <linux/soc/qcom/pdr.h>
 #include <linux/soc/qcom/qmi.h>
 #include <linux/mem-buf.h>
-#include <linux/dma-iommu.h>
 #include <asm/arch_timer.h>
 
 #include <trace/events/rproc_qcom.h>
@@ -2367,6 +2403,7 @@ static void context_notify_user(struct smq_invoke_ctx *ctx,
 		ctx->early_wake_time = early_wake_time;
 		if (ctx->asyncjob.isasyncjob)
 			break;
+		fallthrough;
 	case EARLY_RESPONSE:
 		/* rpc framework early response with return value */
 		if (ctx->asyncjob.isasyncjob)
@@ -6843,18 +6880,19 @@ static long fastrpc_device_ioctl(struct file *file, unsigned int ioctl_num,
 	switch (ioctl_num) {
 	case FASTRPC_IOCTL_INVOKE:
 		size = sizeof(struct fastrpc_ioctl_invoke);
-		/* fall through */
+		fallthrough;
 	case FASTRPC_IOCTL_INVOKE_FD:
 		if (!size)
 			size = sizeof(struct fastrpc_ioctl_invoke_fd);
-		/* fall through */
+		fallthrough;
 	case FASTRPC_IOCTL_INVOKE_ATTRS:
 		if (!size)
 			size = sizeof(struct fastrpc_ioctl_invoke_attrs);
-		/* fall through */
+		fallthrough;
 	case FASTRPC_IOCTL_INVOKE_CRC:
 		if (!size)
 			size = sizeof(struct fastrpc_ioctl_invoke_crc);
+		fallthrough;
 	case FASTRPC_IOCTL_INVOKE_PERF:
 		if (!size)
 			size = sizeof(struct fastrpc_ioctl_invoke_perf);
@@ -6922,7 +6960,7 @@ static long fastrpc_device_ioctl(struct file *file, unsigned int ioctl_num,
 		p.init.attrs = 0;
 		p.init.siglen = 0;
 		size = sizeof(struct fastrpc_ioctl_init);
-		/* fall through */
+		fallthrough;
 	case FASTRPC_IOCTL_INIT_ATTRS:
 		if (!size)
 			size = sizeof(struct fastrpc_ioctl_init_attrs);
@@ -6939,17 +6977,17 @@ static long fastrpc_device_ioctl(struct file *file, unsigned int ioctl_num,
 		err = fastrpc_get_dsp_info(&p.cap, param, fl);
 		break;
 	case FASTRPC_IOCTL_MEM_MAP:
-		/* fall through */
+		fallthrough;
 	case FASTRPC_IOCTL_MEM_UNMAP:
-		/* fall through */
+		fallthrough;
 	case FASTRPC_IOCTL_MMAP:
-		/* fall through */
+		fallthrough;
 	case FASTRPC_IOCTL_MUNMAP:
-		/* fall through */
+		fallthrough;
 	case FASTRPC_IOCTL_MMAP_64:
-		/* fall through */
+		fallthrough;
 	case FASTRPC_IOCTL_MUNMAP_64:
-		/* fall through */
+		fallthrough;
 	case FASTRPC_IOCTL_MUNMAP_FD:
 		err = fastrpc_mmap_device_ioctl(fl, ioctl_num, &p, param);
 		break;
@@ -7336,7 +7374,6 @@ static const struct file_operations fops = {
 	.open = fastrpc_device_open,
 	.release = fastrpc_device_release,
 	.unlocked_ioctl = fastrpc_device_ioctl,
-	.compat_ioctl = compat_fastrpc_device_ioctl,
 };
 
 static const struct of_device_id fastrpc_match_table[] = {
@@ -7387,8 +7424,7 @@ static int fastrpc_cb_probe(struct device *dev)
 					__func__, dev_name(dev), err);
 		goto bail;
 	}
-	/* Enabling best fit to utilize IOVA space effectively */
-	iommu_dma_enable_best_fit_algo(dev);
+	/* 6.6 port: the IOVA best-fit allocator hook is gone */
 
 	sess = &chan->session[chan->sesscount];
 	sess->used = 0;
@@ -7405,8 +7441,8 @@ static int fastrpc_cb_probe(struct device *dev)
 		sess->smmu.dev->dma_parms = devm_kzalloc(sess->smmu.dev,
 			sizeof(*sess->smmu.dev->dma_parms), GFP_KERNEL);
 
-	dma_set_max_seg_size(sess->smmu.dev, DMA_BIT_MASK(32));
-	dma_set_seg_boundary(sess->smmu.dev, (unsigned long)DMA_BIT_MASK(64));
+	dma_set_max_seg_size(sess->smmu.dev, UINT_MAX);
+	dma_set_seg_boundary(sess->smmu.dev, ULONG_MAX);
 
 	of_property_read_u32_array(dev->of_node, "qcom,iommu-dma-addr-pool",
 			dma_addr_pool, 2);
@@ -7715,7 +7751,8 @@ static int fastrpc_probe(struct platform_device *pdev)
 			pr_warn("adsprpc: Error: %s: initialization of memory region adsp_mem failed with %d\n",
 				__func__, ret);
 		}
-		me->ramdump_handle = create_ramdump_device("adsp_rh", &pdev->dev);
+		/* 6.6 port: qcom_dump() needs no ramdump device, keep it as a flag */
+		me->ramdump_handle = &pdev->dev;
 		goto bail;
 	}
 	me->legacy_remote_heap = of_property_read_bool(dev->of_node,
@@ -7940,14 +7977,12 @@ static int fastrpc_bus_probe(struct device *dev)
 	return 0;
 }
 
-static int fastrpc_bus_remove(struct device *dev)
+static void fastrpc_bus_remove(struct device *dev)
 {
 	struct fastrpc_driver *frpc_drv = to_fastrpc_driver(dev->driver);
 
 	if (frpc_drv && frpc_drv->callback)
-		return frpc_drv->callback(to_fastrpc_device(dev), FASTRPC_PROC_DOWN);
-
-	return 0;
+		frpc_drv->callback(to_fastrpc_device(dev), FASTRPC_PROC_DOWN);
 }
 
 static struct bus_type fastrpc_bus_type = {
@@ -8107,7 +8142,7 @@ static int __init fastrpc_device_init(void)
 				NUM_DEVICES));
 	if (err)
 		goto cdev_init_bail;
-	me->class = class_create(THIS_MODULE, "fastrpc");
+	me->class = class_create("fastrpc");
 	VERIFY(err, !IS_ERR(me->class));
 	if (err)
 		goto class_create_bail;
