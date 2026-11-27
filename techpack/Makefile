@@ -8,6 +8,7 @@
 #  audio/       CodeLinaro audio-kernel-ar audio-kernel.lnx.6.6.r3-rel
 #               (parrot uses the waipio machine driver; config/parrotauto.conf
 #               builds it in)
+#  bt/          LineageOS sm8450-modules lineage-23.2-6.6 bt-kernel btpower
 #  camera/      LineageOS sm8450-modules lineage-23.2-6.6 camera-kernel
 #               (Spectra, parrot config)
 #  video/       LineageOS sm8450-modules lineage-23.2-6.6 video-driver
@@ -42,3 +43,6 @@ obj-y += video/
 
 export CAMERA_KERNEL_ROOT := $(srctree)/techpack/camera
 obj-y += camera/
+
+export BT_ROOT := $(srctree)/techpack/bt
+obj-y += bt/
