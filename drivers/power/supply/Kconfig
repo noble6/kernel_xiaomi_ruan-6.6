@@ -989,4 +989,6 @@ config  CHARGER_PARTITION
 # Xiaomi didn't publish drivers/power/supply/mca
 # source "drivers/power/supply/mca/Kconfig"
 
+source "drivers/power/supply/battery_secret/Kconfig"
+
 endif # POWER_SUPPLY

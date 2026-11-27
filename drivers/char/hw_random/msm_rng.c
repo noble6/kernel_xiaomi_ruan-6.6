@@ -324,7 +324,7 @@ static int msm_rng_probe(struct platform_device *pdev)
 		goto err_reg_chrdev;
 	}
 
-	msm_rng_class = class_create(THIS_MODULE, "msm-rng");
+	msm_rng_class = class_create("msm-rng");
 	if (IS_ERR(msm_rng_class)) {
 		pr_err("class_create failed\n");
 		error = PTR_ERR(msm_rng_class);

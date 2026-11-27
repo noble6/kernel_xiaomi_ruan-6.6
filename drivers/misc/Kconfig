@@ -618,4 +618,5 @@ source "drivers/misc/mchp_pci1xxxx/Kconfig"
 # Xiaomi didn't publish drivers/misc/hwid
 # source "drivers/misc/hwid/Kconfig"
 source "drivers/misc/wifi_gpio/Kconfig"
+source "drivers/misc/simtray/Kconfig"
 endmenu
