@@ -1209,4 +1209,11 @@ config QCOM_PMIC_ECID
 	  This driver reads the chipset ECID details from the respective address and
 	  exposes the details via sysfs interface.
 	  This helps in identification of PMIC part information.
+config MSM_CDSP_LOADER
+	tristate "CDSP loader"
+	depends on REMOTEPROC
+	help
+	  Boots the compute DSP through remoteproc when userspace writes 1
+	  to /sys/kernel/boot_cdsp/boot, as the vendor init scripts do.
+
 endmenu
