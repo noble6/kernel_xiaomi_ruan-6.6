@@ -16,17 +16,18 @@
 
 static LIST_HEAD(adc_tm_device_list);
 
-static int adc_tm_get_temp(void *data, int *temp)
+static int adc_tm_get_temp(struct thermal_zone_device *tz, int *temp)
 {
-	struct adc_tm_sensor *s = data;
+	struct adc_tm_sensor *s = thermal_zone_device_priv(tz);
 	struct adc_tm_chip *adc_tm = s->chip;
 
 	return adc_tm->ops->get_temp(s, temp);
 }
 
-static int adc_tm_set_trip_temp(void *data, int low_temp, int high_temp)
+static int adc_tm_set_trip_temp(struct thermal_zone_device *tz, int low_temp,
+				int high_temp)
 {
-	struct adc_tm_sensor *s = data;
+	struct adc_tm_sensor *s = thermal_zone_device_priv(tz);
 	struct adc_tm_chip *adc_tm = s->chip;
 
 	if (adc_tm->ops->set_trips)
@@ -80,12 +81,12 @@ static void notify_adc_tm_fn(struct work_struct *work)
 		adc_tm->chip->ops->notify(adc_tm);
 }
 
-static struct thermal_zone_of_device_ops adc_tm_ops = {
+static const struct thermal_zone_device_ops adc_tm_ops = {
 	.get_temp = adc_tm_get_temp,
 	.set_trips = adc_tm_set_trip_temp,
 };
 
-static struct thermal_zone_of_device_ops adc_tm_ops_iio = {
+static const struct thermal_zone_device_ops adc_tm_ops_iio = {
 	.get_temp = adc_tm_get_temp,
 };
 
@@ -104,11 +105,11 @@ static int adc_tm_register_tzd(struct adc_tm_chip *adc_tm, int dt_chan_num,
 
 		if (!adc_tm->sensor[i].non_thermal) {
 			if (set_trips)
-				tzd = devm_thermal_zone_of_sensor_register(
+				tzd = devm_thermal_of_zone_register(
 					adc_tm->dev, channel,
 					&adc_tm->sensor[i], &adc_tm_ops);
 			else
-				tzd = devm_thermal_zone_of_sensor_register(
+				tzd = devm_thermal_of_zone_register(
 					adc_tm->dev, channel,
 					&adc_tm->sensor[i], &adc_tm_ops_iio);
 
