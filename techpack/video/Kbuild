@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 
-ifneq ($(CONFIG_ARCH_MONACO), y)
+# ruan (parrot) has no MMRM node; the driver uses the msm_mmrm.h stubs
+ifneq ($(CONFIG_ARCH_MONACO)$(CONFIG_ARCH_PARROT), y)
 KBUILD_CPPFLAGS += -DCONFIG_MSM_MMRM=1
 endif
 
@@ -34,7 +35,8 @@ LINUXINCLUDE    += -include $(VIDEO_ROOT)/config/khaje_video.h \
                    -I$(VIDEO_ROOT)/driver/platform/khaje/inc
 endif
 
-ifeq ($(CONFIG_ARCH_RAVELIN), y)
+# ravelin is enabled next to parrot in ruan's config; only parrot is built
+ifeq ($(CONFIG_ARCH_RAVELIN)$(CONFIG_ARCH_PARROT), y)
 include $(VIDEO_ROOT)/config/ravelin_video.conf
 LINUXINCLUDE    += -include $(VIDEO_ROOT)/config/ravelin_video.h \
                    -I$(VIDEO_ROOT)/driver/platform/ravelin/inc
@@ -71,7 +73,7 @@ LINUXINCLUDE    += -I$(VIDEO_ROOT)/driver/vidc/inc \
 USERINCLUDE     += -I$(VIDEO_ROOT)/include/uapi/vidc/media \
                    -I$(VIDEO_ROOT)/include/uapi/vidc
 
-obj-m += msm_video.o
+obj-y += msm_video.o
 
 ifeq ($(CONFIG_MSM_VIDC_WAIPIO), y)
 msm_video-objs += driver/platform/waipio/src/msm_vidc_waipio.o
