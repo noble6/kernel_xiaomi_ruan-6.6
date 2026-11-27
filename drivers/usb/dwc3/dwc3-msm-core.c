@@ -6368,14 +6368,13 @@ static int dwc3_msm_register_interrupts(struct platform_device *pdev)
 }
 
 /*
- * ruan bring-up: the role sources (the EUD extcon and the Type-C role
- * switch that UCSI drives over pmic_glink, i.e. once the ADSP runs) are
- * not up yet, and the glue waits for them before it starts the dwc3
- * core. Ignore them and start in device mode, which is enough for adb.
- * ruan's dtbo adds extcon and usb-role-switch back, so this can't be done
- * in the device tree. dwc3_msm.force_peripheral=0 turns it off.
+ * dwc3_msm.force_peripheral=1 ignores the role sources (the EUD extcon
+ * and the Type-C role switch that UCSI drives over pmic_glink) and starts
+ * in device mode. That was needed for adb before the ADSP ran on ruan.
+ * Leave it off: without the role switch UCSI cannot register the Type-C
+ * port, and Android greys out the USB modes.
  */
-static bool force_peripheral = true;
+static bool force_peripheral;
 module_param(force_peripheral, bool, 0444);
 
 static int dwc3_msm_check_extcon_prop(struct platform_device *pdev)
