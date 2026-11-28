@@ -17,6 +17,9 @@ drivers are built in from `techpack/`:
 | `techpack/graphics` | CodeLinaro graphics-kernel gfx-kernel.lnx.15.0.r12-rel (kgsl) |
 | `techpack/audio` | CodeLinaro audio-kernel-ar audio-kernel.lnx.6.6.r3-rel, plus the SIA81xx amplifier driver |
 | `techpack/wlan` | LineageOS sm8450-modules lineage-23.2-6.6: qcacld-3.0, host-cmn, fw-api, icnss2 |
+| `techpack/video` | LineageOS sm8450-modules lineage-23.2-6.6 video-driver (msm_video, parrot, iris2) |
+| `techpack/camera` | LineageOS sm8450-modules lineage-23.2-6.6 camera-kernel (Spectra, parrot) |
+| `techpack/bt` | LineageOS sm8450-modules lineage-23.2-6.6 bt-kernel (btpower only) |
 
 The device tree is `arch/arm64/boot/dts/ruan/ruan.dts`. The board specific
 nodes (panel, touch, speaker amplifiers, cameras) still come from the stock
@@ -27,19 +30,20 @@ nodes (panel, touch, speaker amplifiers, cameras) still come from the stock
 Tested on crDroid 17:
 
 - Display (NT36532 C-PHY DSC panel, 120 Hz), LCD bias, backlight, sleep and wake
-- GPU (Adreno 710)
-- Touch and pen (NT36532)
+- GPU (Adreno 710), hardware video decode and encode
+- Touch and pen (NT36532), the keyboard cover hall sensor
 - Speakers (four SIA81x9 amplifiers on the wcd937x codec)
-- Wi-Fi (WCN6750, Wi-Fi 6 on 2.4 and 5 GHz)
-- Modem (SIM slots and network registration seen), battery, USB (adb, MTP)
+- Wi-Fi (WCN6750, Wi-Fi 6 on 2.4 and 5 GHz), Bluetooth
+- Sensors (FastRPC to the ADSP), the compute DSP
+- Cameras (enumerated by the stock camera provider, preview streams)
+- USB-C (Type-C port and roles over UCSI), adb, MTP
+- Thermals (skin, battery and board thermistors over ADC_TM)
+- Modem (SIM slots and network registration seen), battery
 
-Not working yet:
+Not done yet:
 
-- Sensors and the compute DSP: the ROM's `libadsprpc` needs the legacy
-  `adsprpc` FastRPC driver (`/dev/adsprpc-smd`), which is not ported yet
-- Camera: no camera driver, and the 5.10 camera HAL would need 6.6 blobs
-
-Not tested yet: hotspot, Bluetooth, calls and mobile data with a SIM.
+- Mobile data with a SIM: the IPA and rmnet data path is not ported
+- DisplayPort over USB-C
 
 ## How the ROM's 5.10 modules are handled
 
