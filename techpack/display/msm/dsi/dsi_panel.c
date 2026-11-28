@@ -2675,6 +2675,12 @@ const char *cmd_set_prop_map[DSI_CMD_SET_MAX] = {
 	"mi,mdss-dsi-csc-by-temper-comp-38-40-mode-command",
 	"qcom,mdss-dsi-timing-switch-video-command",
 	"mi,mdss-dsi-dispparam-pen-clear-command",
+	"qcom,mdss-dsi-dispparam-pen-120hz-command",
+	"qcom,mdss-dsi-dispparam-pen-90hz-command",
+	"qcom,mdss-dsi-dispparam-pen-60hz-command",
+	"qcom,mdss-dsi-dispparam-pen-50hz-command",
+	"qcom,mdss-dsi-dispparam-pen-48hz-command",
+	"qcom,mdss-dsi-dispparam-pen-30hz-command",
 	"mi,mdss-dsi-cabcuion-command",
 	"mi,mdss-dsi-cabcstillon-command",
 	"mi,mdss-dsi-cabcmovieon-command",
@@ -2839,6 +2845,12 @@ const char *cmd_set_state_map[DSI_CMD_SET_MAX] = {
 	"mi,mdss-dsi-csc-by-temper-comp-38-40-mode-command-state",
 	"qcom,mdss-dsi-timing-switch-video-command-state",
 	"mi,mdss-dsi-dispparam-pen-clear-command-state",
+	"qcom,mdss-dsi-dispparam-pen-120hz-command-state",
+	"qcom,mdss-dsi-dispparam-pen-90hz-command-state",
+	"qcom,mdss-dsi-dispparam-pen-60hz-command-state",
+	"qcom,mdss-dsi-dispparam-pen-50hz-command-state",
+	"qcom,mdss-dsi-dispparam-pen-48hz-command-state",
+	"qcom,mdss-dsi-dispparam-pen-30hz-command-state",
 	"mi,mdss-dsi-cabcuion-command-state",
 	"mi,mdss-dsi-cabcstillon-command-state",
 	"mi,mdss-dsi-cabcmovieon-command-state",
@@ -6611,6 +6623,45 @@ error:
 	return rc;
 }
 
+/*
+ * ruan's NT36532 panels scan touch and pen in step with the display, and
+ * the scan setting depends on the refresh rate (120/60 Hz one way, 90/50/
+ * 48/30 Hz the other). The panel has a command set per rate; without it
+ * touch reports garbage after a rate change.
+ */
+static int dsi_panel_fps_pen_cmd(u32 fps)
+{
+	switch (fps) {
+	case 120: return DSI_CMD_SET_DISP_PEN_120HZ;
+	case 90: return DSI_CMD_SET_DISP_PEN_90HZ;
+	case 60: return DSI_CMD_SET_DISP_PEN_60HZ;
+	case 50: return DSI_CMD_SET_DISP_PEN_50HZ;
+	case 48: return DSI_CMD_SET_DISP_PEN_48HZ;
+	case 30: return DSI_CMD_SET_DISP_PEN_30HZ;
+	default: return -1;
+	}
+}
+
+bool dsi_panel_has_fps_pen(struct dsi_panel *panel)
+{
+	return panel && panel->cur_mode && panel->cur_mode->priv_info &&
+	       panel->cur_mode->priv_info->cmd_sets[DSI_CMD_SET_DISP_PEN_120HZ].count;
+}
+
+int dsi_panel_set_fps_pen_locked(struct dsi_panel *panel, u32 fps)
+{
+	int type = dsi_panel_fps_pen_cmd(fps);
+	int rc;
+
+	if (type < 0 || !dsi_panel_has_fps_pen(panel))
+		return 0;
+	rc = dsi_panel_tx_cmd_set(panel, type, false);
+	if (rc)
+		DSI_ERR("[%s] failed to send the %u Hz touch scan setting, rc=%d\n",
+			panel->name, fps, rc);
+	return rc;
+}
+
 int dsi_panel_post_enable(struct dsi_panel *panel)
 {
 	int rc = 0;
@@ -6643,6 +6694,9 @@ error:
 				panel->name, rc);
 		}
 	}
+	if (panel->cur_mode)
+		dsi_panel_set_fps_pen_locked(panel,
+					     panel->cur_mode->timing.refresh_rate);
 	if (sy7758_present()) {
 		sy7758_set_panel_name(panel->name);
 		sy7758_panel_power(true);

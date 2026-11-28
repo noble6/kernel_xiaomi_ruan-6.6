@@ -7039,6 +7039,7 @@ void sde_encoder_kickoff(struct drm_encoder *drm_enc, bool config_changed)
 	struct dsi_bridge *c_bridge = NULL;
 	struct dsi_display *dsi_display = NULL;
 	struct dsi_display_mode adj_mode;
+	bool ruan_fps_pen = false;
 	struct drm_bridge *bridge;
 	int rc = 0;
 #endif
@@ -7086,6 +7087,14 @@ void sde_encoder_kickoff(struct drm_encoder *drm_enc, bool config_changed)
 	/* delay frame kickoff based on expected present time */
 	_sde_encoder_delay_kickoff_processing(sde_enc);
 #ifdef MI_DISPLAY_MODIFY
+	/* ruan: send the touch scan setting for the new rate after kickoff */
+	if (dsi_display && dsi_panel_has_fps_pen(dsi_display->panel) &&
+	    sde_enc->disp_info.intf_type == DRM_MODE_CONNECTOR_DSI &&
+	    (adj_mode.dsi_mode_flags & DSI_MODE_FLAG_VRR)) {
+		ruan_fps_pen = true;
+		mutex_lock(&dsi_display->panel->panel_lock);
+		sde_encoder_vid_wait_for_active(drm_enc);
+	}
 	if (dsi_display && dsi_display->panel &&
 		sde_enc->disp_info.intf_type == DRM_MODE_CONNECTOR_DSI &&
 		adj_mode.dsi_mode_flags & DSI_MODE_FLAG_VRR) {
@@ -7131,6 +7140,12 @@ void sde_encoder_kickoff(struct drm_encoder *drm_enc, bool config_changed)
 		_sde_encoder_update_rsc_client(drm_enc, true);
 
 #ifdef MI_DISPLAY_MODIFY
+	if (ruan_fps_pen) {
+		dsi_panel_set_fps_pen_locked(dsi_display->panel,
+					     adj_mode.timing.refresh_rate);
+		mutex_unlock(&dsi_display->panel->panel_lock);
+	}
+
 	if (dsi_display && dsi_display->panel &&
 		sde_enc->disp_info.intf_type == DRM_MODE_CONNECTOR_DSI &&
 		adj_mode.dsi_mode_flags & DSI_MODE_FLAG_VRR) {
