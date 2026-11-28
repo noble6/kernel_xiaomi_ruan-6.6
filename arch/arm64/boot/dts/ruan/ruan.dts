@@ -24,6 +24,7 @@
 #include "parrot-vidc.dtsi"
 #include "parrot-camera.dtsi"
 #include "ruan-fastrpc.dtsi"
+#include "ruan-ipa.dtsi"
 
 / {
 	model = "Qualcomm Technologies, Inc. Parrot SoC";
