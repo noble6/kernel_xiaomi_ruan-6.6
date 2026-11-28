@@ -2175,8 +2175,14 @@ static int dsi_panel_parse_dyn_clk_caps(struct dsi_panel *panel)
 	return 0;
 }
 
-static bool dfps_max_only = true;
-module_param(dfps_max_only, bool, 0444);
+/*
+ * ruan: the rates of the panel's dfps list that work. 120 and 60 Hz do;
+ * at 90, 50, 48 and 30 Hz the NT36532 loses half the picture and blanks.
+ * msm_drm.dfps_rates= on the command line changes the list (empty: all).
+ */
+static unsigned int dfps_rates[8] = { 120, 60 };
+static int dfps_rates_num = 2;
+module_param_array(dfps_rates, uint, &dfps_rates_num, 0444);
 
 static int dsi_panel_parse_dfps_caps(struct dsi_panel *panel)
 {
@@ -2254,19 +2260,30 @@ static int dsi_panel_parse_dfps_caps(struct dsi_panel *panel)
 			dfps_caps->max_refresh_rate = dfps_caps->dfps_list[i];
 	}
 
-	/*
-	 * ruan bring-up: switching down from the highest rate by stretching
-	 * the vertical front porch (ruan: 120 -> 60 Hz grows it from 26 to
-	 * 2784 lines) underruns and wedges the DSI link on 6.6. Until that
-	 * is fixed, offer only the highest rate.
-	 * msm_drm.dfps_max_only=0 turns this off.
-	 */
-	if (dfps_max_only && dfps_caps->dfps_list_len > 1) {
-		DSI_INFO("[%s] dfps: only %u fps offered\n", name,
-			 dfps_caps->max_refresh_rate);
-		dfps_caps->dfps_list[0] = dfps_caps->max_refresh_rate;
-		dfps_caps->dfps_list_len = 1;
-		dfps_caps->min_refresh_rate = dfps_caps->max_refresh_rate;
+	if (dfps_rates_num && dfps_caps->dfps_list_len > 1) {
+		u32 n = 0, k;
+		int r;
+
+		for (k = 0; k < dfps_caps->dfps_list_len; k++)
+			for (r = 0; r < dfps_rates_num; r++)
+				if (dfps_caps->dfps_list[k] == dfps_rates[r]) {
+					dfps_caps->dfps_list[n++] = dfps_caps->dfps_list[k];
+					break;
+				}
+		if (n) {
+			dfps_caps->dfps_list_len = n;
+			dfps_caps->min_refresh_rate = dfps_caps->dfps_list[0];
+			dfps_caps->max_refresh_rate = dfps_caps->dfps_list[0];
+			for (k = 1; k < n; k++) {
+				if (dfps_caps->dfps_list[k] < dfps_caps->min_refresh_rate)
+					dfps_caps->min_refresh_rate = dfps_caps->dfps_list[k];
+				if (dfps_caps->dfps_list[k] > dfps_caps->max_refresh_rate)
+					dfps_caps->max_refresh_rate = dfps_caps->dfps_list[k];
+			}
+			DSI_INFO("[%s] dfps: %u of the panel's rates offered, %u-%u fps\n",
+				 name, n, dfps_caps->min_refresh_rate,
+				 dfps_caps->max_refresh_rate);
+		}
 	}
 
 error:
