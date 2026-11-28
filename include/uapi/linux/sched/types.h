@@ -4,9 +4,12 @@
 
 #include <linux/types.h>
 
+/* Android's libc defines its own, right after including this header */
+#ifndef __BIONIC__
 struct sched_param {
 	int sched_priority;
 };
+#endif
 
 #define SCHED_ATTR_SIZE_VER0	48	/* sizeof first published struct */
 #define SCHED_ATTR_SIZE_VER1	56	/* add: util_{min,max} */

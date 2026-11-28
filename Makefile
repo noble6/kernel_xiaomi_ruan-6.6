@@ -1143,6 +1143,9 @@ hdr-inst := -f $(srctree)/scripts/Makefile.headersinst obj
 # for the vendor HALs (gralloc, camera, video, IPA, kgsl) in a ROM build.
 # Installed file by file: headersinst would delete the kernel's own headers
 # in the subdirectories the techpacks share (linux/).
+# asm/sigcontext.h is left out: bionic's signal.h includes it, and in a ROM
+# build the arm64 copy would shadow bionic's arm one in 32-bit code
+# (__uint128_t). Bionic has its own for both arches.
 techpack-uapi := techpack/audio/include/uapi techpack/camera/include/uapi \
 	techpack/dataipa/drivers/platform/msm/include/uapi \
 	techpack/display/include/uapi techpack/graphics/include/uapi \
@@ -1179,6 +1182,7 @@ endif
 				$(srctree)/$$d/$$h usr/include/$$h; \
 		done; \
 	done
+	$(Q)rm -f usr/include/asm/sigcontext.h
 
 # ---------------------------------------------------------------------------
 # Devicetree files
