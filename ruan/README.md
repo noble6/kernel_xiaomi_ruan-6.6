@@ -39,7 +39,7 @@ Tested on crDroid 17:
 - Cameras (enumerated by the stock camera provider, preview streams)
 - USB-C (Type-C port and roles over UCSI), adb, MTP
 - Thermals (skin, battery and board thermistors over ADC_TM)
-- Modem: calls over IMS and mobile data on 5G (IPA and rmnet), battery
+- Modem: mobile data on 5G (IPA and rmnet), IMS registration, battery
 - Root with KernelSU Next v3.4.2, built in
 
 Not done yet:
