@@ -104,7 +104,17 @@ static bool sy7758_is_enabled(struct sy7758_led *sy)
 
 static void sy7758_disable(struct sy7758_led *sy)
 {
-	sy7758_set_level(sy, 0);
+	/*
+	 * By the time the panel turns off the chips are often unpowered
+	 * already and NACK; the backlight is off either way.
+	 */
+	if (sy->is_sy7758) {
+		regmap_write(sy->regmap, 0x10, 0);
+		regmap_write(sy->regmap, 0x11, 0);
+	} else {
+		regmap_write(sy->regmap, 0x1a, 0);
+		regmap_write(sy->regmap, 0x19, 0);
+	}
 	if (!sy->is_sy7758)
 		usleep_range(10000, 10010);
 	sy->on = false;
