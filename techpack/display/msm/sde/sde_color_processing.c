@@ -1187,6 +1187,16 @@ static struct drm_property_blob *_sde_cp_get_crtc_feature_data(u32 feature,
 	if (property->flags & DRM_MODE_PROP_BLOB) {
 		blob = drm_property_lookup_blob(crtc->base.dev,
 				pstate->prop_val);
+		/* A legacy sized blob was upgraded when it was cached. */
+		if (blob && blob->length != prop_node->prop_blob_sz &&
+		    prop_node->blob_ptr && prop_node->prop_val == pstate->prop_val) {
+			struct drm_property_blob *full = prop_node->blob_ptr;
+
+			if (full->length == prop_node->prop_blob_sz) {
+				drm_property_blob_put(blob);
+				blob = drm_property_blob_get(full);
+			}
+		}
 		if (blob) {
 			*feature_enabled = true;
 			hw_cfg->len = blob->length;
@@ -1306,6 +1316,57 @@ static int _sde_cp_cache_range_property(struct drm_crtc *crtc,
 	return ret;
 }
 
+/*
+ * The 5.10 display HAL still uses the IGC, GC and six zone structs from
+ * before the high precision fields were appended. Those are a prefix of
+ * the current structs, so copy them into a full sized blob and fill in
+ * the rest.
+ */
+static size_t _sde_cp_legacy_blob_sz(u32 feature)
+{
+	switch (feature) {
+	case SDE_CP_CRTC_DSPP_IGC:
+		return offsetof(struct drm_msm_igc_lut, c0_extended);
+	case SDE_CP_CRTC_DSPP_GC:
+		return offsetof(struct drm_msm_pgc_lut, c0_extended);
+	case SDE_CP_CRTC_DSPP_SIXZONE:
+		return offsetof(struct drm_msm_sixzone, sat_adjust_p0);
+	default:
+		return 0;
+	}
+}
+
+static struct drm_property_blob *_sde_cp_upgrade_legacy_blob(
+		struct drm_device *dev, struct sde_cp_node *prop_node,
+		struct drm_property_blob *blob)
+{
+	struct drm_property_blob *full;
+	size_t legacy = _sde_cp_legacy_blob_sz(prop_node->feature);
+
+	/* the old structs end in tail padding up to 8 bytes */
+	if (!legacy || blob->length != ALIGN(legacy, sizeof(__u64)) ||
+	    legacy >= prop_node->prop_blob_sz)
+		return NULL;
+
+	full = drm_property_create_blob(dev, prop_node->prop_blob_sz, NULL);
+	if (IS_ERR(full))
+		return NULL;
+
+	memcpy(full->data, blob->data, legacy);
+	if (prop_node->feature == SDE_CP_CRTC_DSPP_SIXZONE) {
+		struct drm_msm_sixzone *sz = full->data;
+		int i;
+
+		/* Old tables have one saturation curve: use it for all three. */
+		for (i = 0; i < SIXZONE_LUT_SIZE; i++) {
+			u32 sat = sz->curve[i].p1 >> 16;
+
+			sz->curve_p2[i] = sat | (sat << 16);
+		}
+	}
+	return full;
+}
+
 static int _sde_cp_crtc_cache_blob_property(struct drm_crtc *crtc,
 					       struct sde_cp_node *prop_node,
 					       uint64_t val)
@@ -1329,6 +1390,15 @@ static int _sde_cp_crtc_cache_blob_property(struct drm_crtc *crtc,
 	if (!blob) {
 		DRM_ERROR("invalid blob id %lld feature %d\n", val, prop_node->feature);
 		return -EINVAL;
+	}
+	if (blob->length != prop_node->prop_blob_sz) {
+		struct drm_property_blob *full =
+			_sde_cp_upgrade_legacy_blob(crtc->dev, prop_node, blob);
+
+		if (full) {
+			drm_property_blob_put(blob);
+			blob = full;
+		}
 	}
 	if (blob->length != prop_node->prop_blob_sz) {
 		DRM_ERROR("invalid blob len %zd exp %d feature %d\n",
