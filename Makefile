@@ -1139,6 +1139,15 @@ PHONY += headers
 ifeq ($(KBUILD_EXTMOD),)
 PHONY += archheaders archscripts
 hdr-inst := -f $(srctree)/scripts/Makefile.headersinst obj
+# ruan: the built-in techpacks export their UAPI headers with the kernel's,
+# for the vendor HALs (gralloc, camera, video, IPA, kgsl) in a ROM build.
+# Installed file by file: headersinst would delete the kernel's own headers
+# in the subdirectories the techpacks share (linux/).
+techpack-uapi := techpack/audio/include/uapi techpack/camera/include/uapi \
+	techpack/dataipa/drivers/platform/msm/include/uapi \
+	techpack/display/include/uapi techpack/graphics/include/uapi \
+	techpack/mm-drivers/sync_fence/include/uapi techpack/video/include/uapi
+
 headers: $(version_h) scripts_unifdef uapi-asm-generic archheaders archscripts
 else
 hdr-prefix = $(KBUILD_EXTMOD)/
@@ -1163,6 +1172,13 @@ ifeq ($(KBUILD_EXTMOD),)
 endif
 	$(Q)$(MAKE) $(hdr-inst)=$(hdr-prefix)include/uapi
 	$(Q)$(MAKE) $(hdr-inst)=$(hdr-prefix)arch/$(SRCARCH)/include/uapi
+	$(Q)set -e; for d in $(techpack-uapi); do \
+		for h in $$(cd $(srctree)/$$d && find . -mindepth 2 -name '*.h' | sed 's|^\./||'); do \
+			mkdir -p usr/include/$$(dirname $$h); \
+			$(CONFIG_SHELL) $(srctree)/scripts/headers_install.sh \
+				$(srctree)/$$d/$$h usr/include/$$h; \
+		done; \
+	done
 
 # ---------------------------------------------------------------------------
 # Devicetree files
