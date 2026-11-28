@@ -13,6 +13,9 @@
 #               (Spectra, parrot config)
 #  video/       LineageOS sm8450-modules lineage-23.2-6.6 video-driver
 #               (msm_video, parrot platform, iris2)
+#  dataipa/, datarmnet/, datarmnet-ext/
+#               LineageOS sm8450-modules lineage-23.2-6.6 GSI, IPA, rmnet
+#               core and rmnet_mem (the mobile data path)
 #  wlan/        LineageOS sm8450-modules lineage-23.2-6.6 qcacld-3.0,
 #               host-cmn, fw-api and the icnss2 platform (WCN6750)
 export DISPLAY_ROOT := $(srctree)/techpack/display
@@ -46,3 +49,7 @@ obj-y += camera/
 
 export BT_ROOT := $(srctree)/techpack/bt
 obj-y += bt/
+
+obj-y += dataipa/
+obj-y += datarmnet-ext/mem/
+obj-y += datarmnet/core/
