@@ -20,6 +20,7 @@ drivers are built in from `techpack/`:
 | `techpack/video` | LineageOS sm8450-modules lineage-23.2-6.6 video-driver (msm_video, parrot, iris2) |
 | `techpack/camera` | LineageOS sm8450-modules lineage-23.2-6.6 camera-kernel (Spectra, parrot) |
 | `techpack/bt` | LineageOS sm8450-modules lineage-23.2-6.6 bt-kernel (btpower only) |
+| `techpack/dataipa`, `datarmnet`, `datarmnet-ext` | LineageOS sm8450-modules lineage-23.2-6.6 GSI, IPA, rmnet core and rmnet_mem |
 
 The device tree is `arch/arm64/boot/dts/ruan/ruan.dts`. The board specific
 nodes (panel, touch, speaker amplifiers, cameras) still come from the stock
@@ -38,11 +39,11 @@ Tested on crDroid 17:
 - Cameras (enumerated by the stock camera provider, preview streams)
 - USB-C (Type-C port and roles over UCSI), adb, MTP
 - Thermals (skin, battery and board thermistors over ADC_TM)
-- Modem (SIM slots and network registration seen), battery
+- Modem: calls over IMS and mobile data on 5G (IPA and rmnet), battery
+- Root with KernelSU Next v3.4.2, built in
 
 Not done yet:
 
-- Mobile data with a SIM: the IPA and rmnet data path is not ported
 - DisplayPort over USB-C
 
 ## How the ROM's 5.10 modules are handled
