@@ -41,7 +41,6 @@ Tested on crDroid 17 and AxionOS 2.9:
 - USB-C (Type-C port and roles over UCSI), adb, MTP
 - Thermals (skin, battery and board thermistors over ADC_TM)
 - Modem: mobile data on 5G (IPA and rmnet), IMS registration, battery
-- Root with KernelSU Next v3.4.2, built in
 - SELinux enforcing
 
 Not done yet:
