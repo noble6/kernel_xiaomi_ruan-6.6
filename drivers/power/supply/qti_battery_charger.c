@@ -59,13 +59,14 @@
 #define WLS_FW_UPDATE_TIME_MS		1000
 #define WLS_FW_BUF_SIZE			128
 #define DEFAULT_RESTRICT_FCC_UA		1000000
+#define BYPASS_MIN_FCC_UA		50000
 
 enum psy_type {
 	PSY_TYPE_BATTERY,
 	PSY_TYPE_USB,
 	PSY_TYPE_WLS,
-	PSY_TYPE_MAX,
 	PSY_TYPE_XM,
+	PSY_TYPE_MAX,
 };
 
 enum ship_mode_type {
@@ -107,7 +108,6 @@ enum battery_property_id {
 	BATT_PROP_MAX,
 };
 
-enum usb_property_id {
 /*
  * Xiaomi property group of the ruan battery firmware. The order is
  * fixed by the firmware and matches Xiaomi's 5.10 driver.
@@ -154,6 +154,7 @@ enum xm_property_id {
 	XM_PROP_MAX,
 };
 
+enum usb_property_id {
 	USB_ONLINE,
 	USB_VOLT_NOW,
 	USB_VOLT_MAX,
@@ -296,9 +297,9 @@ struct battery_chg_dev {
 	struct completion		fw_buf_ack;
 	struct completion		fw_update_ack;
 	struct psy_state		psy_list[PSY_TYPE_MAX];
-	struct dentry			*debugfs_dir;
 	struct power_supply		*auth_psy;
 	bool				shutdown_delay_en;
+	struct dentry			*debugfs_dir;
 	void				*notifier_cookie;
 	u32				*thermal_levels;
 	const char			*wls_fw_name;
@@ -373,10 +374,10 @@ static const int usb_prop_map[USB_PROP_MAX] = {
 	[USB_TEMP]		= POWER_SUPPLY_PROP_TEMP,
 };
 
-static const int wls_prop_map[WLS_PROP_MAX] = {
 static const int xm_prop_map[XM_PROP_MAX] = {
 };
 
+static const int wls_prop_map[WLS_PROP_MAX] = {
 	[WLS_ONLINE]		= POWER_SUPPLY_PROP_ONLINE,
 	[WLS_VOLT_NOW]		= POWER_SUPPLY_PROP_VOLTAGE_NOW,
 	[WLS_VOLT_MAX]		= POWER_SUPPLY_PROP_VOLTAGE_MAX,
@@ -499,7 +500,6 @@ static int battery_chg_write(struct battery_chg_dev *bcdev, void *data,
 	return rc;
 }
 
-static int write_property_id(struct battery_chg_dev *bcdev,
 /*
  * ruan's battery firmware has the older property list: it ends after
  * BATT_POWER_AVG with BATT_CAPACITY_LEVEL at 24. The ids from
@@ -513,14 +513,15 @@ static bool battery_prop_unsupported(struct battery_chg_dev *bcdev,
 	       prop_id >= BATT_CHG_CTRL_EN;
 }
 
+static int write_property_id(struct battery_chg_dev *bcdev,
 			struct psy_state *pst, u32 prop_id, u32 val)
 {
 	struct battery_charger_req_msg req_msg = { { 0 } };
 
-	req_msg.property_id = prop_id;
 	if (battery_prop_unsupported(bcdev, pst, prop_id))
 		return -EOPNOTSUPP;
 
+	req_msg.property_id = prop_id;
 	req_msg.battery_id = 0;
 	req_msg.value = val;
 	req_msg.hdr.owner = MSG_OWNER_BC;
@@ -539,10 +540,10 @@ static int read_property_id(struct battery_chg_dev *bcdev,
 {
 	struct battery_charger_req_msg req_msg = { { 0 } };
 
-	req_msg.property_id = prop_id;
 	if (battery_prop_unsupported(bcdev, pst, prop_id))
 		return -EOPNOTSUPP;
 
+	req_msg.property_id = prop_id;
 	req_msg.battery_id = 0;
 	req_msg.value = 0;
 	req_msg.hdr.owner = MSG_OWNER_BC;
@@ -788,7 +789,6 @@ static void handle_message(struct battery_chg_dev *bcdev, void *data,
 		}
 
 		break;
-		break;
 	case BC_XM_STATUS_GET:
 		pst = &bcdev->psy_list[PSY_TYPE_XM];
 		if (validate_message(bcdev, resp_msg, len) &&
@@ -797,11 +797,12 @@ static void handle_message(struct battery_chg_dev *bcdev, void *data,
 			ack_set = true;
 		}
 
+		break;
 	case BC_BATTERY_STATUS_SET:
 	case BC_USB_STATUS_SET:
 	case BC_WLS_STATUS_SET:
-		if (validate_message(bcdev, data, len))
 	case BC_XM_STATUS_SET:
+		if (validate_message(bcdev, data, len))
 			ack_set = true;
 
 		break;
@@ -1398,7 +1399,15 @@ static int __battery_psy_set_charge_current(struct battery_chg_dev *bcdev,
 	int rc;
 
 	if (bcdev->restrict_chg_en) {
-		fcc_ua = min_t(u32, fcc_ua, bcdev->restrict_fcc_ua);
+		/*
+		 * Below 50 mA the ruan charger firmware turns its input off,
+		 * so a 0 mA restriction (bypass charging) ran the tablet from
+		 * the battery while plugged in. At 50 mA the adapter powers
+		 * the system and the battery only gets a trickle. Thermal
+		 * limits below that still stop the input as before.
+		 */
+		fcc_ua = min_t(u32, fcc_ua, max_t(u32, bcdev->restrict_fcc_ua,
+						  BYPASS_MIN_FCC_UA));
 		fcc_ua = min_t(u32, fcc_ua, bcdev->thermal_fcc_ua);
 	}
 
@@ -2026,7 +2035,8 @@ static ssize_t restrict_cur_store(const struct class *c,
 	prev_fcc_ua = bcdev->restrict_fcc_ua;
 	bcdev->restrict_fcc_ua = fcc_ua;
 	if (bcdev->restrict_chg_en) {
-		rc = __battery_psy_set_charge_current(bcdev, fcc_ua);
+		rc = __battery_psy_set_charge_current(bcdev,
+						      bcdev->thermal_fcc_ua);
 		if (rc < 0) {
 			bcdev->restrict_fcc_ua = prev_fcc_ua;
 			return rc;
@@ -2060,8 +2070,8 @@ static ssize_t restrict_chg_store(const struct class *c,
 		return -EINVAL;
 
 	bcdev->restrict_chg_en = val;
-	rc = __battery_psy_set_charge_current(bcdev, bcdev->restrict_chg_en ?
-			bcdev->restrict_fcc_ua : bcdev->thermal_fcc_ua);
+	/* the restriction, when on, is applied by the helper */
+	rc = __battery_psy_set_charge_current(bcdev, bcdev->thermal_fcc_ua);
 	if (rc < 0)
 		return rc;
 
@@ -2320,16 +2330,6 @@ static ssize_t battery_parallel_cell_count_show(const struct class *c,
 }
 static CLASS_ATTR_RO(battery_parallel_cell_count);
 
-static struct attribute *battery_class_attrs[] = {
-	&class_attr_soh.attr,
-	&class_attr_resistance.attr,
-	&class_attr_flash_active.attr,
-	&class_attr_moisture_detection_status.attr,
-	&class_attr_moisture_detection_en.attr,
-	&class_attr_wireless_boost_en.attr,
-	&class_attr_fake_soc.attr,
-	&class_attr_wireless_fw_update.attr,
-	&class_attr_wireless_fw_force_update.attr,
 /*
  * Xiaomi charger controls (property group 0x50/0x51), under the names
  * Xiaomi's 5.10 driver used, which Xiaomi's userspace and the ROM read.
@@ -2500,6 +2500,16 @@ static ssize_t shutdown_delay_store(const struct class *c,
 }
 static CLASS_ATTR_RW(shutdown_delay);
 
+static struct attribute *battery_class_attrs[] = {
+	&class_attr_soh.attr,
+	&class_attr_resistance.attr,
+	&class_attr_flash_active.attr,
+	&class_attr_moisture_detection_status.attr,
+	&class_attr_moisture_detection_en.attr,
+	&class_attr_wireless_boost_en.attr,
+	&class_attr_fake_soc.attr,
+	&class_attr_wireless_fw_update.attr,
+	&class_attr_wireless_fw_force_update.attr,
 	&class_attr_wireless_fw_version.attr,
 	&class_attr_wireless_fw_crc.attr,
 	&class_attr_wireless_fw_update_time_ms.attr,
@@ -2511,16 +2521,6 @@ static CLASS_ATTR_RW(shutdown_delay);
 	&class_attr_usb_typec_compliant.attr,
 	&class_attr_charge_control_en.attr,
 	&class_attr_battery_parallel_cell_count.attr,
-	NULL,
-};
-ATTRIBUTE_GROUPS(battery_class);
-
-#ifdef CONFIG_DEBUG_FS
-static void battery_chg_add_debugfs(struct battery_chg_dev *bcdev)
-{
-	int rc;
-	struct dentry *dir;
-
 	&class_attr_authentic.attr,
 	&class_attr_chip_ok.attr,
 	&class_attr_battery_id.attr,
@@ -2538,6 +2538,16 @@ static void battery_chg_add_debugfs(struct battery_chg_dev *bcdev)
 	&class_attr_smart_chg.attr,
 	&class_attr_night_charging.attr,
 	&class_attr_shutdown_delay.attr,
+	NULL,
+};
+ATTRIBUTE_GROUPS(battery_class);
+
+#ifdef CONFIG_DEBUG_FS
+static void battery_chg_add_debugfs(struct battery_chg_dev *bcdev)
+{
+	int rc;
+	struct dentry *dir;
+
 	dir = debugfs_create_dir("battery_charger", NULL);
 	if (IS_ERR(dir)) {
 		rc = PTR_ERR(dir);
@@ -2807,6 +2817,11 @@ static int battery_chg_probe(struct platform_device *pdev)
 	bcdev->psy_list[PSY_TYPE_WLS].prop_count = WLS_PROP_MAX;
 	bcdev->psy_list[PSY_TYPE_WLS].opcode_get = BC_WLS_STATUS_GET;
 	bcdev->psy_list[PSY_TYPE_WLS].opcode_set = BC_WLS_STATUS_SET;
+	bcdev->psy_list[PSY_TYPE_XM].map = xm_prop_map;
+	bcdev->psy_list[PSY_TYPE_XM].prop_count = XM_PROP_MAX;
+	bcdev->psy_list[PSY_TYPE_XM].opcode_get = BC_XM_STATUS_GET;
+	bcdev->psy_list[PSY_TYPE_XM].opcode_set = BC_XM_STATUS_SET;
+	bcdev->shutdown_delay_en = true;
 
 	for (i = 0; i < PSY_TYPE_MAX; i++) {
 		bcdev->psy_list[i].prop =
@@ -2817,11 +2832,6 @@ static int battery_chg_probe(struct platform_device *pdev)
 	}
 
 	bcdev->psy_list[PSY_TYPE_BATTERY].model =
-	bcdev->psy_list[PSY_TYPE_XM].map = xm_prop_map;
-	bcdev->psy_list[PSY_TYPE_XM].prop_count = XM_PROP_MAX;
-	bcdev->psy_list[PSY_TYPE_XM].opcode_get = BC_XM_STATUS_GET;
-	bcdev->psy_list[PSY_TYPE_XM].opcode_set = BC_XM_STATUS_SET;
-	bcdev->shutdown_delay_en = true;
 		devm_kzalloc(&pdev->dev, MAX_STR_LEN, GFP_KERNEL);
 	if (!bcdev->psy_list[PSY_TYPE_BATTERY].model)
 		return -ENOMEM;
