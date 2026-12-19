@@ -500,11 +500,27 @@ static int get_property_id(struct psy_state *pst,
 }
 
 static void battery_chg_notify_disable(struct battery_chg_dev *bcdev)
+/*
+ * ruan's battery firmware has the older property list: it ends after
+ * BATT_POWER_AVG with BATT_CAPACITY_LEVEL at 24. The ids from
+ * BATT_CHG_CTRL_EN on mean something else there or are rejected (every
+ * CURRENT_AVG poll logged an error), so don't send them.
+ */
+static bool battery_prop_unsupported(struct battery_chg_dev *bcdev,
+				     struct psy_state *pst, u32 prop_id)
+{
+	return pst == &bcdev->psy_list[PSY_TYPE_BATTERY] &&
+	       prop_id >= BATT_CHG_CTRL_EN;
+}
+
 {
 	struct battery_charger_set_notify_msg req_msg = { { 0 } };
 	int rc;
 
 	if (bcdev->notify_en) {
+	if (battery_prop_unsupported(bcdev, pst, prop_id))
+		return -EOPNOTSUPP;
+
 		/* Send request to disable notification */
 		req_msg.hdr.owner = MSG_OWNER_BC;
 		req_msg.hdr.type = MSG_TYPE_NOTIFY;
@@ -524,6 +540,9 @@ static void battery_chg_notify_enable(struct battery_chg_dev *bcdev)
 	int rc;
 
 	if (!bcdev->notify_en) {
+	if (battery_prop_unsupported(bcdev, pst, prop_id))
+		return -EOPNOTSUPP;
+
 		/* Send request to enable notification */
 		req_msg.hdr.owner = MSG_OWNER_BC;
 		req_msg.hdr.type = MSG_TYPE_NOTIFY;
@@ -1456,11 +1475,8 @@ static enum power_supply_property battery_props[] = {
 	POWER_SUPPLY_PROP_VOLTAGE_NOW,
 	POWER_SUPPLY_PROP_VOLTAGE_MAX,
 	POWER_SUPPLY_PROP_CURRENT_NOW,
-	POWER_SUPPLY_PROP_CURRENT_AVG,
 	POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT,
 	POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT_MAX,
-	POWER_SUPPLY_PROP_CHARGE_CONTROL_START_THRESHOLD,
-	POWER_SUPPLY_PROP_CHARGE_CONTROL_END_THRESHOLD,
 	POWER_SUPPLY_PROP_TEMP,
 	POWER_SUPPLY_PROP_TECHNOLOGY,
 	POWER_SUPPLY_PROP_CHARGE_COUNTER,
